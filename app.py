@@ -24,8 +24,17 @@ def root():
 
 @app.get("/health")
 def health():
+    start = time.time()
     REQUEST_COUNT.labels(method="GET", endpoint="/health", status="200").inc()
+    REQUEST_LATENCY.labels(endpoint="/health").observe(time.time() - start)
     return {"status": "healthy"}
+
+@app.get("/error")
+def trigger_error():
+    start = time.time()
+    REQUEST_COUNT.labels(method="GET", endpoint="/error", status="500").inc()
+    REQUEST_LATENCY.labels(endpoint="/error").observe(time.time() - start)
+    return Response(content='{"detail": "Simulated server error"}', status_code=500, media_type="application/json")
 
 @app.get("/metrics")
 def metrics():
