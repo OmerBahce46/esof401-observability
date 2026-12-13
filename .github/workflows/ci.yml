@@ -1,4 +1,4 @@
-name: ESOF401 CI Pipeline
+name: CI/CD Pipeline
 
 on:
   push:
@@ -7,8 +7,11 @@ on:
     branches: [ "main" ]
 
 jobs:
-  build-and-test:
+  build-test-and-push:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - name: Checkout repository
@@ -28,6 +31,24 @@ jobs:
         run: |
           pytest
 
-      - name: Build Docker image
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/esof401-api:latest
+            ghcr.io/${{ github.repository_owner }}/esof401-api:${{ github.sha }}
+
+      - name: Verify pushed image pull
+        if: github.event_name == 'push'
         run: |
-          docker build -t esof401-api:ci .
+          docker pull ghcr.io/${{ github.repository_owner }}/esof401-api:latest
